@@ -1,0 +1,13 @@
+---
+- name: Deploy price-watcher-bot
+  hosts: bot
+  tasks:
+    - name: Pull latest image and run container
+      community.docker.docker_container:
+        name: price-bot
+        image: aida03/price-watcher-bot:latest
+        pull: true
+        state: started
+        recreate: true
+        restart_policy: unless-stopped
+        env_file: /home/ubuntu/price-bot/.env
