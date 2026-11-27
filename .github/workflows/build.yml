@@ -1,4 +1,4 @@
-name: Build and push
+name: Build and deploy
 
 on:
   push:
@@ -22,3 +22,29 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/price-watcher-bot:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/price-watcher-bot:${{ github.sha }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+
+      - name: Install Ansible
+        run: pip install ansible
+
+      - name: Deploy with Ansible
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          printf "[bot]\n%s ansible_user=ubuntu\n" "$VM_HOST" > ansible/inventory.ci
+          ansible-playbook -i ansible/inventory.ci ansible/deploy.yml
